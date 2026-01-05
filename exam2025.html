@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>امتحان مع عداد زمني</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        #timer-container { background-color: #fff; padding: 15px 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; text-align: center; }
+        #timer { font-size: 2em; font-weight: bold; color: #007bff; }
+        .warning { color: #dc3545 !important; animation: blink 1s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        #form-container { width: 100%; max-width: 800px; height: 80vh; border: none; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        #finished-message { display: none; font-size: 1.5em; color: #28a745; text-align: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div id="timer-container"><h3>الوقت المتبقي للامتحان</h3><div id="timer">05:00</div></div>
+    <iframe id="form-container" src="https://docs.google.com/forms/d/e/1FAIpQLSfEEFbjtaU1d5GUuLB7-IYYhPduFOZZatnM7koXVIwLnOugUQ/viewform?embedded=true
+"></iframe>
+    <div id="finished-message">لقد انتهى الوقت! تم إرسال إجاباتك تلقائياً.</div>
+
+    <script>
+        // --- الإعدادات ---
+        const TIME_LIMIT = 300; // 5 دقائق بالثواني
+        // -----------------
+        
+        let timeLeft = TIME_LIMIT;
+        const timerElement = document.getElementById('timer');
+        const formContainer = document.getElementById('form-container');
+        const finishedMessage = document.getElementById('finished-message');
+
+        function updateTimer() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerElement.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            if (timeLeft <= 60) timerElement.classList.add('warning');
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                submitForm();
+            }
+            timeLeft--;
+        }
+
+        function submitForm() {
+            console.log("انتهى الوقت، محاولة إرسال النموذج...");
+            try {
+                const iframeWindow = formContainer.contentWindow;
+                const iframeDocument = formContainer.contentDocument || iframeWindow.document;
+
+                // محاولة العثور على زر الإرسال بعدة طرق
+                let submitButton = iframeDocument.querySelector('div[role="button"]');
+                if (!submitButton) {
+                    submitButton = iframeDocument.querySelector('span.appsMaterialWizButtonPaperbuttonLabel');
+                }
+                if (!submitButton) {
+                    submitButton = iframeDocument.querySelector('div[data-action="submit"]');
+                }
+                
+                if (submitButton) {
+                    console.log("تم العثور على زر الإرسال، جاري الضغط عليه...");
+                    submitButton.click();
+                } else {
+                    console.error("لم يتم العثور على زر الإرسال. قد يكون هيكل النموذج قد تغير.");
+                    alert("لم يتمكن النظام من إرسال إجاباتك تلقائياً. يرجى إرسالها يدوياً إذا كان لا يزال بإمكانك ذلك.");
+                }
+            } catch (error) {
+                console.error("حدث خطأ أثناء محاولة إرسال النموذج:", error);
+                alert("حدث خطأ أمني يمنع الإرسال التلقائي. يرجى المحاولة مرة أخرى أو التواصل مع المسؤول.");
+            }
+
+            formContainer.style.display = 'none';
+            document.getElementById('timer-container').style.display = 'none';
+            finishedMessage.style.display = 'block';
+        }
+
+        // انتظر حتى يتم تحميل الـ iframe قبل بدء العداد (لأمان أكبر)
+        formContainer.onload = function() {
+            console.log("تم تحميل نموذج الامتحان بنجاح.");
+            const timerInterval = setInterval(updateTimer, 1000);
+            updateTimer();
+        };
+    </script>
+</body>
+</html>
